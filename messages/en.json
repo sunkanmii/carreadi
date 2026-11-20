@@ -854,6 +854,15 @@
     "m1c6ok3v": "Email (optional, only if you'd like a reply)",
     "mbla2ei": "Send feedback",
     "m1qfy6dp": "Hide",
-    "m7ac9o": "Couldn't load the security check. Turn off any blocker for this site and refresh."
+    "m7ac9o": "Couldn't load the security check. Turn off any blocker for this site and refresh.",
+    "mi1ewnq": "Last 24 hours",
+    "mewnjbj": "Last 7 days",
+    "m14kttt9": "All time",
+    "m1w0n607": "Paid",
+    "m14upfps": "Free passes",
+    "m1kklahp": "Never paid",
+    "m1ecbqcq": "Money taken with codes",
+    "m14std6b": "Started {started} · Paid {paid} · Free {free} · Never paid {never} · Last 24h {day}",
+    "m1ivmn42": "last used {date}"
   }
 }

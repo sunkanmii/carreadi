@@ -862,6 +862,15 @@
     "m1c6ok3v": "Correo (opcional, solo si quieres una respuesta)",
     "mbla2ei": "Enviar comentarios",
     "m1qfy6dp": "Ocultar",
-    "m7ac9o": "No se pudo cargar la verificación de seguridad. Desactiva cualquier bloqueador para este sitio y actualiza."
+    "m7ac9o": "No se pudo cargar la verificación de seguridad. Desactiva cualquier bloqueador para este sitio y actualiza.",
+    "mi1ewnq": "Últimas 24 horas",
+    "mewnjbj": "Últimos 7 días",
+    "m14kttt9": "Desde el inicio",
+    "m1w0n607": "Pagados",
+    "m14upfps": "Pases gratis",
+    "m1kklahp": "Nunca pagados",
+    "m1ecbqcq": "Dinero cobrado con códigos",
+    "m14std6b": "Iniciados {started} · Pagados {paid} · Gratis {free} · Nunca pagados {never} · 24 h {day}",
+    "m1ivmn42": "último uso {date}"
   }
 }

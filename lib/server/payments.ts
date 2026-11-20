@@ -4,7 +4,8 @@
 import { env } from "cloudflare:workers";
 import { activePromo, PASSES, priceOf, type Currency, type PassId } from "../plans";
 import { CODE_MESSAGES, codeProblem, type DiscountCode } from "../codes";
-import { CODE_SCHEMA, findCode, releaseCode, reserveCode } from "./codes";
+import { emailOwner } from "./alerts";
+import { CODE_SCHEMA, findCode, notifyCodeUse, releaseCode, reserveCode } from "./codes";
 import {
   bachsEnv,
   bachsRequest,
@@ -188,6 +189,8 @@ export async function createCheckout(req: Request, plan: PassId, currency: Curre
     if (applied) await releaseCode(d, applied.code);
     throw e;
   }
+  // The order now exists, so the counts include it. Emails the owner on bursts, milestones and sell-outs.
+  if (applied) await notifyCodeUse(d, applied.code, emailOwner);
   if (free) return { url: null, reference, token };
 
   try {

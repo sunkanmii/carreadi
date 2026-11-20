@@ -11,10 +11,27 @@ function localInput(ms: number) {
   return d.toISOString().slice(0, 16);
 }
 
+type Stat = import("@/lib/server/codes").CodeStat;
+interface Stats {
+  codes: Record<string, Stat>;
+  all: Stat;
+}
+
+/** "₦2,000.00" from minor units; falls back to the plain code if the currency is unknown. */
+function money(minor: number, currency: string) {
+  try {
+    return new Intl.NumberFormat(clientLocale(), { style: "currency", currency }).format(minor / 100);
+  } catch {
+    return `${(minor / 100).toFixed(2)} ${currency}`;
+  }
+}
+const revenueText = (r: Record<string, number>) => Object.entries(r).map(([c, n]) => money(n, c)).join(" + ");
+
 /** Admin: make discount codes, see how often each was used, and switch them off. */
 export default function AdminCodes({ token }: { token: string }) {
   const tr = useText();
   const [codes, setCodes] = useState<DiscountCode[]>([]);
+  const [stats, setStats] = useState<Stats | null>(null);
   const [made, setMade] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -29,7 +46,7 @@ export default function AdminCodes({ token }: { token: string }) {
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: body ? JSON.stringify(body) : undefined,
       });
-      const j = (await res.json().catch(() => ({}))) as { error?: string; codes?: unknown[] };
+      const j = (await res.json().catch(() => ({}))) as { error?: string; codes?: unknown[]; stats?: Stats };
       if (!res.ok) throw new Error(j.error || "Failed");
       return j;
     },
@@ -37,7 +54,9 @@ export default function AdminCodes({ token }: { token: string }) {
   );
   const refresh = useCallback(async () => {
     try {
-      setCodes(((await call("GET")).codes ?? []) as DiscountCode[]);
+      const j = await call("GET");
+      setCodes((j.codes ?? []) as DiscountCode[]);
+      setStats(j.stats ?? null);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Failed");
     }
@@ -148,6 +167,28 @@ export default function AdminCodes({ token }: { token: string }) {
         </div>
       )}
 
+      {stats && stats.all.started > 0 && (
+        <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+          {[
+            [tr("Last 24 hours"), stats.all.last24h],
+            [tr("Last 7 days"), stats.all.last7d],
+            [tr("All time"), stats.all.started],
+            [tr("Paid"), stats.all.paid],
+            [tr("Free passes"), stats.all.free],
+            [tr("Never paid"), stats.all.abandoned + stats.all.open],
+          ].map(([label, n]) => (
+            <div key={label} className="card p-3">
+              <p className="text-xs text-muted">{label}</p>
+              <p className="text-lg font-semibold">{n}</p>
+            </div>
+          ))}
+          <div className="card p-3 sm:col-span-2">
+            <p className="text-xs text-muted">{tr("Money taken with codes")}</p>
+            <p className="text-lg font-semibold">{revenueText(stats.all.revenue) || "—"}</p>
+          </div>
+        </div>
+      )}
+
       <ul className="mt-3 divide-y divide-line rounded-2xl border border-line bg-white text-sm">
         {codes.map((c) => (
           <li key={c.code} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
@@ -159,6 +200,19 @@ export default function AdminCodes({ token }: { token: string }) {
                 {c.expires_at ? " · " + tr("until {date}", { date: new Date(c.expires_at).toLocaleString(clientLocale(), { dateStyle: "medium", timeStyle: "short" }) }) : ""} · {state(c)}
                 {c.note ? ` · ${c.note}` : ""}
               </span>
+              {stats?.codes[c.code] && (
+                <span className="mt-0.5 block text-xs text-muted">
+                  {tr("Started {started} · Paid {paid} · Free {free} · Never paid {never} · Last 24h {day}", {
+                    started: stats.codes[c.code].started,
+                    paid: stats.codes[c.code].paid,
+                    free: stats.codes[c.code].free,
+                    never: stats.codes[c.code].abandoned + stats.codes[c.code].open,
+                    day: stats.codes[c.code].last24h,
+                  })}
+                  {stats.codes[c.code].lastAt ? " · " + tr("last used {date}", { date: new Date(stats.codes[c.code].lastAt!).toLocaleString(clientLocale(), { dateStyle: "medium", timeStyle: "short" }) }) : ""}
+                  {Object.keys(stats.codes[c.code].revenue).length ? ` · ${revenueText(stats.codes[c.code].revenue)}` : ""}
+                </span>
+              )}
             </span>
             <span className="flex gap-3 text-xs">
               <button className="underline" onClick={() => copy(link(c.code), c.code)}>{copied === c.code ? tr("Copied ✓") : tr("Copy link")}</button>

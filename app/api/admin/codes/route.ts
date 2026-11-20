@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { normalizeCode } from "@/lib/codes";
-import { createCodes, listCodes, setCodeActive } from "@/lib/server/codes";
+import { codeStats, createCodes, listCodes, setCodeActive } from "@/lib/server/codes";
 import { paymentDb } from "@/lib/server/payments";
 import { json, rateLimit, readJson, requireAdmin } from "@/lib/server/guard";
 
@@ -9,7 +9,9 @@ export async function GET(req: Request) {
   const limited = (await rateLimit(req)) ?? (await requireAdmin(req));
   if (limited) return limited;
   try {
-    return json({ codes: await listCodes(await paymentDb()) });
+    const d = await paymentDb();
+    const [codes, stats] = await Promise.all([listCodes(d), codeStats(d)]);
+    return json({ codes, stats });
   } catch {
     return json({ error: "No database." }, 503);
   }

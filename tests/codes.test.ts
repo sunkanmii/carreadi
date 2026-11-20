@@ -108,6 +108,63 @@ describe("redeeming codes", () => {
     expect((await findCode(d, "SEVENTY"))!.used).toBe(0);
   });
 
+  const order = (d: D1Database, code: string, o: { status?: string; mode?: string; amount?: number; at?: number } = {}) =>
+    d
+      .prepare(
+        `INSERT INTO orders (reference, plan, currency, amount, status, mode, created_at, token_hash, analyses_limit, code)
+         VALUES (?, 'day', 'NGN', ?, ?, ?, ?, 'x', 5, ?)`,
+      )
+      .bind(`carreadi-${crypto.randomUUID()}`, o.amount ?? 0, o.status ?? "paid", o.mode ?? "code", o.at ?? Date.now(), code)
+      .run();
+
+  it("reports what each code did: paid, free, never paid, money taken", async () => {
+    const { d, codeStats } = await setup();
+    const now = Date.now();
+    await order(d, "STATSCODE", { status: "paid", mode: "code" }); // free pass
+    await order(d, "STATSCODE", { status: "paid", mode: "live", amount: 150_000 });
+    await order(d, "STATSCODE", { status: "paid", mode: "live", amount: 50_000 });
+    await order(d, "STATSCODE", { status: "failed", mode: "live", amount: 150_000 });
+    await order(d, "STATSCODE", { status: "pending", mode: "live", amount: 150_000, at: now - 3 * 864e5 });
+    await order(d, "STATSCODE", { status: "reversed", mode: "live", amount: 150_000 });
+    const { codes, all } = await codeStats(d, now);
+    expect(codes.STATSCODE).toMatchObject({ started: 6, paid: 2, free: 1, abandoned: 1, open: 1, refunded: 1, last24h: 5, last7d: 6, revenue: { NGN: 200_000 } });
+    expect(codes.STATSCODE.lastAt).toBeGreaterThan(codes.STATSCODE.firstAt!);
+    expect(all.started).toBeGreaterThanOrEqual(6);
+    expect(all.revenue.NGN).toBeGreaterThanOrEqual(200_000);
+  });
+
+  it("decides which uses are worth an email", async () => {
+    const { alertReason } = await setup();
+    const c = { code: "ABCD", percent: 100, used: 1, max_uses: null as number | null };
+    expect(alertReason(c, 1, 1)).toContain("Free code ABCD");
+    expect(alertReason({ ...c, used: 2 }, 2, 2)).toBeNull();
+    expect(alertReason({ ...c, used: 10 }, 3, 3)).toContain("used 10 times");
+    expect(alertReason({ ...c, percent: 70, used: 1 }, 1, 1)).toBeNull(); // paid codes: no milestone email
+    expect(alertReason({ ...c, percent: 70, used: 4, max_uses: 4 }, 1, 1)).toContain("used up");
+    expect(alertReason({ ...c, used: 5 }, 10, 10)).toContain("10 times in 10 minutes");
+    expect(alertReason({ ...c, used: 1 }, 1, 20)).toContain("20 discount-code checkouts");
+    // A batch of single-use codes never emails one by one.
+    expect(alertReason({ ...c, max_uses: 1, used: 1 }, 1, 5)).toBeNull();
+  });
+
+  it("emails on a burst and on a free-code milestone, and survives a broken mailer", async () => {
+    const { d, createCodes, notifyCodeUse } = await setup();
+    await createCodes(d, { ...make, percent: 70, code: "BURSTY", maxUses: 100 });
+    for (let i = 0; i < 10; i++) await order(d, "BURSTY", { status: "pending", mode: "live", amount: 1 });
+    const send = vi.fn(async (_subject: string, _text: string) => true);
+    await notifyCodeUse(d, "BURSTY", send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![1]).toContain("10 times in 10 minutes");
+
+    await createCodes(d, { ...make, percent: 100, code: "FREEMANY", maxUses: 100 });
+    await d.prepare("UPDATE discount_codes SET used = 1 WHERE code = 'FREEMANY'").run();
+    const send2 = vi.fn(async (_subject: string, _text: string) => true);
+    await notifyCodeUse(d, "FREEMANY", send2);
+    expect(send2.mock.calls[0]![1]).toContain("Free code FREEMANY");
+
+    await expect(notifyCodeUse(d, "FREEMANY", async () => { throw Error("resend down"); })).resolves.toBeUndefined();
+  });
+
   it("makes batches of single-use codes", async () => {
     const { d, createCodes, listCodes } = await setup();
     const batch = await createCodes(d, { ...make, percent: 70, count: 25, prefix: "cd26", note: "Career day" });
