@@ -36,8 +36,11 @@ export default function AdminCodes({ token }: { token: string }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState("");
-  const [form, setForm] = useState({ percent: "100", count: "1", code: "", plan: "", maxUses: "1", endsAt: localInput(Date.now() + 7 * 864e5), note: "" });
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const [form, setForm] = useState({ percent: "100", count: "1", code: "", plan: "", maxUses: "1", unlimited: false, endsAt: localInput(Date.now() + 7 * 864e5), note: "" });
+  const set = (k: "percent" | "count" | "code" | "plan" | "maxUses" | "endsAt" | "note") => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  // Editing an existing code: which one, and its new limit, end date and note.
+  const [editing, setEditing] = useState("");
+  const [edit, setEdit] = useState({ maxUses: "", unlimited: false, endsAt: "", note: "" });
 
   const call = useCallback(
     async (method: "GET" | "POST", body?: unknown) => {
@@ -75,7 +78,7 @@ export default function AdminCodes({ token }: { token: string }) {
         count: Number(form.count),
         code: many ? undefined : form.code.trim() || undefined,
         plan: form.plan || null,
-        maxUses: form.maxUses ? Number(form.maxUses) : null,
+        maxUses: form.unlimited || !form.maxUses ? null : Number(form.maxUses),
         expiresAt: form.endsAt ? new Date(form.endsAt).getTime() : null,
         note: form.note,
       });
@@ -87,6 +90,35 @@ export default function AdminCodes({ token }: { token: string }) {
       setMsg(err instanceof Error ? err.message : "Failed");
     }
     setBusy(false);
+  }
+
+  function startEdit(c: DiscountCode) {
+    setEditing(c.code);
+    setMsg("");
+    setEdit({
+      maxUses: c.max_uses == null ? "" : String(c.max_uses),
+      unlimited: c.max_uses == null,
+      // An end date already in the past is replaced with a week from now, so saving never leaves a dead code dead by accident.
+      endsAt: c.expires_at == null ? "" : localInput(c.expires_at > Date.now() ? c.expires_at : Date.now() + 7 * 864e5),
+      note: c.note,
+    });
+  }
+  async function saveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      await call("POST", {
+        action: "update",
+        code: editing,
+        maxUses: edit.unlimited || !edit.maxUses ? null : Number(edit.maxUses),
+        expiresAt: edit.endsAt ? new Date(edit.endsAt).getTime() : null,
+        note: edit.note,
+      });
+      setEditing("");
+      setMsg("");
+      await refresh();
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Failed");
+    }
   }
 
   async function copy(text: string, what: string) {
@@ -124,7 +156,12 @@ export default function AdminCodes({ token }: { token: string }) {
         </div>
         <div>
           <label className="label" htmlFor="dc-uses">{tr("Uses per code")}</label>
-          <input id="dc-uses" type="number" min={1} max={100000} className="field" value={form.maxUses} onChange={set("maxUses")} placeholder={tr("No limit")} />
+          <input id="dc-uses" type="number" min={1} max={100000} className="field disabled:opacity-40" value={form.unlimited ? "" : form.maxUses} onChange={set("maxUses")} disabled={form.unlimited} placeholder={form.unlimited ? tr("No limit") : ""} />
+          <label className="mt-1.5 flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={form.unlimited} onChange={(e) => setForm((f) => ({ ...f, unlimited: e.target.checked }))} />
+            {tr("No limit on uses (anyone with the code can use it)")}
+          </label>
+          {!form.unlimited && <p className="mt-1 text-xs text-muted">{tr("1 means only the first person to use it gets the discount.")}</p>}
         </div>
         <div>
           <label className="label" htmlFor="dc-ends">{tr("Stops working on")}</label>
@@ -153,6 +190,13 @@ export default function AdminCodes({ token }: { token: string }) {
           <label className="label" htmlFor="dc-note">{tr("Note for you (optional)")}</label>
           <input dir="auto" id="dc-note" maxLength={100} className="field" value={form.note} onChange={set("note")} />
         </div>
+        {form.unlimited && Number(form.percent) >= 100 && (
+          <p role="note" className="rounded-xl bg-warn-soft px-4 py-3 text-xs text-warn sm:col-span-2">
+            {form.endsAt
+              ? tr("A free code with no limit lets anyone take free passes until it ends. Watch its usage below, and switch it off if it spreads further than you want.")
+              : tr("A free code with no limit and no end date gives away free passes forever. Set an end date, or limit the uses.")}
+          </p>
+        )}
         <div className="sm:col-span-2">
           <button className="btn" disabled={busy}>{many ? tr("Make {count} codes", { count: Number(form.count) }) : tr("Make code")}</button>
           {msg && <p role="alert" className="mt-2 text-sm text-bad">{tr(msg)}</p>}
@@ -216,6 +260,7 @@ export default function AdminCodes({ token }: { token: string }) {
             </span>
             <span className="flex gap-3 text-xs">
               <button className="underline" onClick={() => copy(link(c.code), c.code)}>{copied === c.code ? tr("Copied ✓") : tr("Copy link")}</button>
+              <button className="underline" onClick={() => (editing === c.code ? setEditing("") : startEdit(c))} aria-expanded={editing === c.code}>{tr("Edit")}</button>
               <button
                 className={`underline ${c.active ? "text-bad" : ""}`}
                 onClick={() => call("POST", { action: "set_active", code: c.code, active: !c.active }).then(refresh, (e) => setMsg(String(e.message)))}
@@ -223,6 +268,36 @@ export default function AdminCodes({ token }: { token: string }) {
                 {c.active ? tr("Switch off") : tr("Switch on")}
               </button>
             </span>
+            {editing === c.code && (
+              <form onSubmit={saveEdit} className="grid basis-full gap-3 rounded-xl bg-paper p-3 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="ec-uses">{tr("Uses per code")}</label>
+                  <input id="ec-uses" type="number" min={1} max={100000} className="field disabled:opacity-40" value={edit.unlimited ? "" : edit.maxUses} disabled={edit.unlimited} placeholder={edit.unlimited ? tr("No limit") : ""} onChange={(e) => setEdit((x) => ({ ...x, maxUses: e.target.value }))} />
+                  <label className="mt-1.5 flex items-center gap-2 text-xs">
+                    <input type="checkbox" checked={edit.unlimited} onChange={(e) => setEdit((x) => ({ ...x, unlimited: e.target.checked }))} />
+                    {tr("No limit on uses (anyone with the code can use it)")}
+                  </label>
+                  <p className="mt-1 text-xs text-muted">{tr("Already used {used} times.", { used: c.used })}</p>
+                </div>
+                <div>
+                  <label className="label" htmlFor="ec-ends">{tr("Stops working on")}</label>
+                  <input id="ec-ends" type="datetime-local" min={localInput(Date.now())} max={localInput(Date.now() + 366 * 864e5)} className="field" value={edit.endsAt} onChange={(e) => setEdit((x) => ({ ...x, endsAt: e.target.value }))} />
+                  <button type="button" className="mt-1.5 text-xs underline" onClick={() => setEdit((x) => ({ ...x, endsAt: "" }))}>{tr("Never")}</button>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="label" htmlFor="ec-note">{tr("Note for you (optional)")}</label>
+                  <input dir="auto" id="ec-note" maxLength={100} className="field" value={edit.note} onChange={(e) => setEdit((x) => ({ ...x, note: e.target.value }))} />
+                </div>
+                {c.percent >= 100 && edit.unlimited && !edit.endsAt && (
+                  <p role="note" className="rounded-xl bg-warn-soft px-4 py-3 text-xs text-warn sm:col-span-2">{tr("A free code with no limit and no end date gives away free passes forever. Set an end date, or limit the uses.")}</p>
+                )}
+                {msg && <p role="alert" className="text-sm text-bad sm:col-span-2">{tr(msg)}</p>}
+                <div className="flex gap-2 sm:col-span-2">
+                  <button className="btn">{tr("Save changes")}</button>
+                  <button type="button" className="btn-ghost" onClick={() => setEditing("")}>{tr("Cancel")}</button>
+                </div>
+              </form>
+            )}
           </li>
         ))}
         {!codes.length && <li className="px-4 py-2.5 text-muted">{tr("No codes yet.")}</li>}

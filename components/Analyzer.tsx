@@ -20,6 +20,7 @@ import type { Job, JobSummary, Provider } from "@/lib/types";
 import { track } from "@/lib/client/analytics";
 import { getPass } from "@/lib/client/pass";
 import AnalyzeProgress from "./AnalyzeProgress";
+import JobDescription from "./JobDescription";
 import PathFit from "./PathFit";
 import SourcePicker, { useSources } from "./SourcePicker";
 
@@ -316,6 +317,8 @@ export default function Analyzer() {
           ) : (
             <JobPicker sources={sources} picked={picked} onPick={setPicked} />
           )}
+          {/* Whatever job is chosen, the whole posting is one tap away before anything is sent. */}
+          {mode !== "paste" && picked && <JobDescription key={picked.id} id={picked.id} />}
 
 
           <label className="flex items-start gap-2.5 text-xs leading-relaxed text-muted">

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { normalizeCode } from "@/lib/codes";
-import { codeStats, createCodes, listCodes, setCodeActive } from "@/lib/server/codes";
+import { codeStats, createCodes, listCodes, setCodeActive, updateCode } from "@/lib/server/codes";
 import { paymentDb } from "@/lib/server/payments";
 import { json, rateLimit, readJson, requireAdmin } from "@/lib/server/guard";
 
@@ -33,6 +33,14 @@ const Action = z.discriminatedUnion("action", [
     note: z.string().trim().max(100),
   }),
   z.object({ action: z.literal("set_active"), code: z.string().max(40), active: z.boolean() }),
+  // Change a code's limit (null = no limit), end date (null = none) and note. Not its discount or pass.
+  z.object({
+    action: z.literal("update"),
+    code: z.string().max(40),
+    maxUses: z.number().int().min(1).max(100_000).nullable(),
+    expiresAt: z.number().int().nullable(),
+    note: z.string().trim().max(100),
+  }),
 ]);
 
 export async function POST(req: Request) {
@@ -48,6 +56,14 @@ export async function POST(req: Request) {
     if (a.action === "set_active") {
       await setCodeActive(d, normalizeCode(a.code) ?? "", a.active);
       return json({ ok: true });
+    }
+    if (a.action === "update") {
+      if (a.expiresAt != null && (a.expiresAt <= Date.now() || a.expiresAt > Date.now() + 366 * 864e5)) {
+        return json({ error: "Pick an end date in the future, within a year." }, 400);
+      }
+      const code = normalizeCode(a.code);
+      const found = code ? await updateCode(d, code, { maxUses: a.maxUses, expiresAt: a.expiresAt, note: a.note }) : false;
+      return found ? json({ ok: true }) : json({ error: "That code doesn't exist." }, 404);
     }
     if (a.expiresAt != null && (a.expiresAt <= Date.now() || a.expiresAt > Date.now() + 366 * 864e5)) {
       return json({ error: "Pick an end date in the future, within a year." }, 400);

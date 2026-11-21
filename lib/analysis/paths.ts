@@ -2,6 +2,7 @@ import { z } from "zod";
 import { careerById, TECH_PATHS } from "../careers";
 import { LANGUAGE_ENGLISH, type Locale } from "../i18n";
 import { tidyText } from "./coach";
+import { fitToSchema, loosen } from "./fit";
 import { MODEL, type AiLike } from "./run";
 import { quoteInResume } from "./verify";
 
@@ -117,14 +118,15 @@ export async function suggestPaths(ai: AiLike, resumeText: string, locale: Local
     try {
       const res = await ai.run(MODEL, {
         messages: [
-          { role: "system", content: `${SYSTEM}\n${language}` },
+          { role: "system", content: `${SYSTEM}\n${language} Keep every text value concise and always finish your last sentence.` },
           { role: "user", content: attempt ? `${user}\n\nYour previous answer was invalid (${lastError}). Follow the schema exactly.` : user },
         ],
-        response_format: { type: "json_schema", json_schema: PATH_JSON_SCHEMA },
+        // Widened limits: a hard limit makes the model stop mid-word. Over-long text is shortened below.
+        response_format: { type: "json_schema", json_schema: loosen(PATH_JSON_SCHEMA) },
         max_tokens: 2048,
         temperature: 0.2,
       });
-      const parsed = PathFitModelSchema.safeParse(extractJson(res));
+      const parsed = PathFitModelSchema.safeParse(fitToSchema(extractJson(res), PATH_JSON_SCHEMA, ["evidence"]));
       if (parsed.success) {
         const paths = verifyPaths(parsed.data, resumeText);
         if (paths.length) return { paths, locale, createdAt: new Date().toISOString() };

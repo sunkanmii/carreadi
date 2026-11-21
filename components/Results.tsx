@@ -20,7 +20,9 @@ import type { Recommendation, Tier } from "@/lib/recommend";
 import { nextTask, type Roadmap } from "@/lib/roadmap";
 import ExportMenu from "./ExportMenu";
 import JobCard from "./JobCard";
+import JobDescription from "./JobDescription";
 import RoadmapView from "./RoadmapView";
+import ShareCard from "./ShareCard";
 import Unlock from "./Unlock";
 import { Spinner } from "./Analyzer";
 
@@ -67,6 +69,8 @@ export default function Results() {
         </motion.p>
         {locale !== reportLocale && <p className="mt-2 text-xs text-muted">{tr("Saved report language: {language}. New analyses use your selected website language.", { language: LANGUAGE_NAMES[isLocale(reportLocale) ? reportLocale : "en"] })}</p>}
 
+        <JobDescription key={data.jobId ?? "pasted"} id={data.jobId} text={data.jobId ? undefined : data.jobText} />
+
         <Progress analysis={a} />
 
         <AnimatePresence mode="wait">
@@ -92,6 +96,7 @@ export default function Results() {
         <motion.div {...rise} transition={{ ...spring, delay: 0.2 }} className="mt-6 flex flex-wrap items-start gap-2">
           <Link href="/?recheck=1" className="btn-ghost">{tr("Re-check with updated résumé")}</Link>
           <ExportMenu data={data} />
+          <ShareCard data={data} />
           {data.job?.applyUrl && (
             <a href={safeHref(data.job.applyUrl)} target="_blank" rel="noopener noreferrer" className="btn-ghost" onClick={() => track("application_opened", { from: "results" })}>{tr("Open application ↗")}</a>
           )}

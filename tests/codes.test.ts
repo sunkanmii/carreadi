@@ -165,6 +165,33 @@ describe("redeeming codes", () => {
     await expect(notifyCodeUse(d, "FREEMANY", async () => { throw Error("resend down"); })).resolves.toBeUndefined();
   });
 
+  it("can have its limit lifted or changed after it was made, without touching the discount or past uses", async () => {
+    const { d, createCodes, createCheckout, findCode, updateCode } = await setup();
+    await createCodes(d, { ...make, percent: 100, code: "ONEPERSON", maxUses: 1 });
+    expect("token" in (await createCheckout(local(), "day", "USD", undefined, "ONEPERSON"))).toBe(true);
+    expect(await createCheckout(local(), "day", "USD", undefined, "ONEPERSON")).toMatchObject({ status: 400, error: expect.stringContaining("used up") });
+
+    // No limit: anyone with the code can use it, again and again.
+    expect(await updateCode(d, "ONEPERSON", { maxUses: null, expiresAt: null, note: "open to all" })).toBe(true);
+    const row = (await findCode(d, "ONEPERSON"))!;
+    expect(row).toMatchObject({ max_uses: null, expires_at: null, note: "open to all", percent: 100, used: 1 });
+    for (let i = 0; i < 3; i++) expect("token" in (await createCheckout(local(), "day", "USD", undefined, "ONEPERSON"))).toBe(true);
+    expect((await findCode(d, "ONEPERSON"))!.used).toBe(4);
+
+    // A limit again: already above it, so it is used up straight away.
+    await updateCode(d, "ONEPERSON", { maxUses: 4, expiresAt: null, note: "" });
+    expect(await createCheckout(local(), "day", "USD", undefined, "ONEPERSON")).toMatchObject({ status: 400 });
+  });
+
+  it("can have its end date changed, and says so when the code doesn't exist", async () => {
+    const { d, createCodes, createCheckout, updateCode } = await setup();
+    await createCodes(d, { ...make, percent: 100, code: "ENDEDONE", maxUses: null, expiresAt: Date.now() - 1000 });
+    expect(await createCheckout(local(), "day", "USD", undefined, "ENDEDONE")).toMatchObject({ status: 400, error: expect.stringContaining("ended") });
+    expect(await updateCode(d, "ENDEDONE", { maxUses: null, expiresAt: Date.now() + 864e5, note: "" })).toBe(true);
+    expect("token" in (await createCheckout(local(), "day", "USD", undefined, "ENDEDONE"))).toBe(true);
+    expect(await updateCode(d, "NOSUCHCODE", { maxUses: null, expiresAt: null, note: "" })).toBe(false);
+  });
+
   it("makes batches of single-use codes", async () => {
     const { d, createCodes, listCodes } = await setup();
     const batch = await createCodes(d, { ...make, percent: 70, count: 25, prefix: "cd26", note: "Career day" });

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { LANGUAGE_ENGLISH, type Locale } from "../i18n";
 import type { AiLike } from "./run";
 import { MODEL } from "./run";
+import { fitToSchema, loosen } from "./fit";
 import { safeResourceUrl } from "./verify";
 
 // Two follow-ups on one roadmap step: a guide to doing it well, and a check of the finished work.
@@ -92,18 +93,20 @@ function tidy<T>(v: T): T {
 async function ask<T>(ai: AiLike, schema: z.ZodType<T>, system: string, user: string, locale: Locale): Promise<T> {
   const language = `Write every text value in ${LANGUAGE_ENGLISH[locale]}. Keep JSON keys and enum values in English, and keep real names and URLs unchanged.`;
   let lastError = "";
+  const jsonSchema = z.toJSONSchema(schema, { target: "draft-7" });
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const res = await ai.run(MODEL, {
         messages: [
-          { role: "system", content: `${system}\n${language}` },
+          { role: "system", content: `${system}\n${language} Keep every text value concise and always finish your last sentence.` },
           { role: "user", content: attempt ? `${user}\n\nYour previous answer was invalid (${lastError}). Follow the schema exactly.` : user },
         ],
-        response_format: { type: "json_schema", json_schema: z.toJSONSchema(schema, { target: "draft-7" }) },
+        // Widened limits: a hard limit makes the model stop mid-word. Over-long text is shortened below.
+        response_format: { type: "json_schema", json_schema: loosen(jsonSchema) },
         max_tokens: 2048,
         temperature: 0.2,
       });
-      const parsed = schema.safeParse(extractJson(res));
+      const parsed = schema.safeParse(fitToSchema(extractJson(res), jsonSchema));
       if (parsed.success) return tidy(parsed.data);
       lastError = parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
     } catch (e) {

@@ -170,6 +170,23 @@ export async function listCodes(d: D1Database) {
   return results;
 }
 
+export interface CodeEdit {
+  /** Null means no limit. */
+  maxUses: number | null;
+  /** Null means no end date. */
+  expiresAt: number | null;
+  note: string;
+}
+
+/** Changes a code's limit, end date and note. False when there is no such code. Its discount, pass and use count never change. */
+export async function updateCode(d: D1Database, code: string, e: CodeEdit): Promise<boolean> {
+  const row = await d
+    .prepare("UPDATE discount_codes SET max_uses = ?, expires_at = ?, note = ? WHERE code = ? RETURNING code")
+    .bind(e.maxUses, e.expiresAt, e.note, code)
+    .first();
+  return !!row;
+}
+
 export async function setCodeActive(d: D1Database, code: string, active: boolean) {
   await d.prepare("UPDATE discount_codes SET active = ? WHERE code = ?").bind(active ? 1 : 0, code).run();
 }
