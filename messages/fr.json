@@ -915,6 +915,13 @@
     "mag0k1c": "Un code gratuit sans limite permet à tout le monde d'obtenir des accès gratuits jusqu'à sa fin. Surveillez son utilisation ci-dessous et désactivez-le s'il se diffuse plus que prévu.",
     "my0cso7": "Un code gratuit sans limite ni date de fin offre des accès gratuits pour toujours. Fixez une date de fin ou limitez les utilisations.",
     "m14ulb8t": "Déjà utilisé {used} fois.",
-    "mr69b3t": "Enregistrer les modifications"
+    "mr69b3t": "Enregistrer les modifications",
+    "m1ogt7h1": "{count} autres offres correspondent aussi à votre CV. Vous les verrez toutes avec vos résultats, et un pass débloque pourquoi chacune vous correspond.",
+    "m1m27c9h": "{count, plural, one {# autre offre correspond à votre CV} other {# autres offres correspondent à votre CV}}",
+    "msluk2x": "Un pass montre pourquoi chacune vous correspond, les compétences demandées que vous avez ou non, et une vérification par rapport à votre CV.",
+    "muidp9s": "Débloquer les {count} offres",
+    "mkrqg6h": "Parcourir les {count} offres en ligne",
+    "mjv7iyq": "{total} offres en ligne correspondent à votre CV. Vos {shown} meilleures sont détaillées ci-dessous.",
+    "mpaoyhq": "Voir les {count} autres"
   }
 }

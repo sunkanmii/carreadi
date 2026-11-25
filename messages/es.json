@@ -903,6 +903,13 @@
     "mag0k1c": "Un código gratis sin límite permite que cualquiera obtenga pases gratis hasta que termine. Vigila su uso abajo y desactívalo si se difunde más de lo que quieres.",
     "my0cso7": "Un código gratis sin límite ni fecha de fin regala pases gratis para siempre. Pon una fecha de fin o limita los usos.",
     "m14ulb8t": "Ya usado {used} veces.",
-    "mr69b3t": "Guardar cambios"
+    "mr69b3t": "Guardar cambios",
+    "m1ogt7h1": "Otras {count} ofertas también encajan con tu CV. Las verás todas con tus resultados, y un pase desbloquea por qué encaja cada una.",
+    "m1m27c9h": "{count, plural, one {# oferta más encaja con tu CV} other {# ofertas más encajan con tu CV}}",
+    "msluk2x": "Un pase muestra por qué encaja cada una, las habilidades que pide que tienes y que no, y una comprobación con tu CV.",
+    "muidp9s": "Desbloquear las {count} ofertas",
+    "mkrqg6h": "Ver las {count} ofertas activas",
+    "mjv7iyq": "{total} ofertas activas encajan con tu CV. Tus {shown} mejores están abajo completas.",
+    "mpaoyhq": "Ver las otras {count}"
   }
 }

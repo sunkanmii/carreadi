@@ -14,6 +14,15 @@ export interface Recommendation {
   reasons: string[];
 }
 
+/** A match a free visitor can see exists, without why it fits or the skills it wants. */
+export interface LockedMatch {
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  tier: Tier;
+}
+
 export interface Profile {
   skills: string[];
   careerPath?: string;

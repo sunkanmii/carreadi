@@ -16,11 +16,12 @@ import { api, postJson } from "@/lib/client/http";
 import { safeHref } from "@/lib/url";
 import { getPass } from "@/lib/client/pass";
 import { currentEntry, load, save, scoreOf, type Saved } from "@/lib/client/store";
-import type { Recommendation, Tier } from "@/lib/recommend";
+import type { LockedMatch, Recommendation, Tier } from "@/lib/recommend";
 import { nextTask, type Roadmap } from "@/lib/roadmap";
 import ExportMenu from "./ExportMenu";
 import JobCard from "./JobCard";
 import JobDescription from "./JobDescription";
+import LockedMatches from "./LockedMatches";
 import RoadmapView from "./RoadmapView";
 import ShareCard from "./ShareCard";
 import Unlock from "./Unlock";
@@ -258,11 +259,12 @@ const TIERS: Record<Tier, { label: string; hint: string }> = {
 function Recommendations({ data }: { data: Saved }) {
   const tr = useText();
   const [recs, setRecs] = useState<Recommendation[] | null>(null);
-  const [lockedJobs, setLockedJobs] = useState(0);
+  const [lockedJobs, setLockedJobs] = useState<LockedMatch[]>([]);
+  const [liveJobs, setLiveJobs] = useState(0);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api<{ recommendations: Recommendation[]; locked: number }>(
+    api<{ recommendations: Recommendation[]; lockedMatches?: LockedMatch[]; liveJobs?: number }>(
       "/api/recommend",
       postJson({
         passToken: getPass()?.token,
@@ -276,7 +278,8 @@ function Recommendations({ data }: { data: Saved }) {
     )
       .then((d) => {
         setRecs(d.recommendations);
-        setLockedJobs(d.locked);
+        setLockedJobs(d.lockedMatches ?? []);
+        setLiveJobs(d.liveJobs ?? 0);
       })
       .catch(() => setError(tr("Couldn't load jobs right now. Try again shortly.")));
   }, [data]);
@@ -292,10 +295,10 @@ function Recommendations({ data }: { data: Saved }) {
 
   return (
     <div className="space-y-8">
-      {lockedJobs > 0 && (
+      {lockedJobs.length > 0 && (
         <p className="rounded-xl bg-accent-soft px-4 py-3 text-sm text-accent">
-          {tr("Showing your top {shown} matches. {count, plural, one {# more ranked match unlocks with a pass.} other {# more ranked matches unlock with a pass.}}", { shown: recs.length, count: lockedJobs })}{" "}
-          <Link href="/plans" className="font-medium underline">{tr("See passes")}</Link>
+          {tr("{total} live jobs match your CV. Your top {shown} are below in full.", { total: recs.length + lockedJobs.length, shown: recs.length })}{" "}
+          <a href="#locked-matches" className="font-medium underline">{tr("See the other {count}", { count: lockedJobs.length })}</a>
         </p>
       )}
       {(Object.keys(TIERS) as Tier[]).map((tier) => {
@@ -321,6 +324,12 @@ function Recommendations({ data }: { data: Saved }) {
           </section>
         );
       })}
+      <LockedMatches matches={lockedJobs} liveJobs={liveJobs} />
+      {!lockedJobs.length && liveJobs > recs.length && (
+        <p className="text-sm text-muted">
+          <Link href="/jobs" className="underline">{tr("Browse all {count} live jobs", { count: liveJobs })}</Link>
+        </p>
+      )}
     </div>
   );
 }

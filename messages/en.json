@@ -895,6 +895,13 @@
     "mag0k1c": "A free code with no limit lets anyone take free passes until it ends. Watch its usage below, and switch it off if it spreads further than you want.",
     "my0cso7": "A free code with no limit and no end date gives away free passes forever. Set an end date, or limit the uses.",
     "m14ulb8t": "Already used {used} times.",
-    "mr69b3t": "Save changes"
+    "mr69b3t": "Save changes",
+    "m1ogt7h1": "{count} more jobs also match your CV. You'll see them all with your results, and a pass unlocks why each one fits.",
+    "m1m27c9h": "{count, plural, one {# more job matches your CV} other {# more jobs match your CV}}",
+    "msluk2x": "A pass shows why each one fits, the skills it asks for that you have and don't, and a check against your CV.",
+    "muidp9s": "Unlock all {count} matches",
+    "mkrqg6h": "Browse all {count} live jobs",
+    "mjv7iyq": "{total} live jobs match your CV. Your top {shown} are below in full.",
+    "mpaoyhq": "See the other {count}"
   }
 }

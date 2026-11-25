@@ -1,8 +1,10 @@
 // Free tier: one preview analysis per visitor (salted IP hash) per week, Monday to Monday (UTC).
 export const FREE_LIMIT = 1; // per day
 export const FREE_WEEKLY_LIMIT = 1;
-/** Job matches shown without a pass. */
-export const FREE_MATCHES = 3;
+/** Job matches shown in full without a pass. The rest are listed by title, company and place, locked. */
+export const FREE_MATCHES = 5;
+/** Ranked job matches a pass (or the owner) sees in full. */
+export const PASS_MATCHES = 30;
 
 export type PassId = "day" | "week";
 export type Currency = "NGN" | "USD";

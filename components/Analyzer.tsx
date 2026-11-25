@@ -428,8 +428,8 @@ function MatchList({ resume, prefs, sources, picked, onPick }: { resume: string;
       {note && <p className="mb-2 px-1 text-xs text-muted">{note}</p>}
       {lockedCount > 0 && (
         <p className="mb-2 px-1 text-xs text-muted">
-          {tr("Showing your top {shown} matches. Additional matches: {count}. Unlock with a", { shown: recs.length, count: lockedCount })}{" "}
-          <Link href="/plans" className="font-medium text-accent underline">{tr("pass")}</Link>.
+          {tr("{count} more jobs also match your CV. You'll see them all with your results, and a pass unlocks why each one fits.", { count: lockedCount })}{" "}
+          <Link href="/plans" className="font-medium text-accent underline">{tr("See passes")}</Link>
         </p>
       )}
       {!prefs.location && <p className="mb-2 px-1 text-xs text-muted">{tr("Add your location above to see which jobs you can actually take.")}</p>}

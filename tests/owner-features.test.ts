@@ -13,13 +13,16 @@ vi.mock("@/lib/server/guard", async (original) => ({ ...await original<typeof im
 vi.mock("@/lib/server/stats", () => ({ bumpStat: async () => {} }));
 vi.mock("@/lib/analysis/run", () => ({ runAnalysis: mocks.run, AnalysisError: class extends Error {} }));
 vi.mock("@/lib/jobs", () => ({ getJob: async () => null, getAllJobs: async () => ({ jobs: [], errors: [] }), filterJobs: () => [] }));
-vi.mock("@/lib/recommend", () => ({ recommend: () => Array.from({ length: 12 }, (_, id) => ({ id })) }));
+vi.mock("@/lib/recommend", () => ({
+  recommend: (_jobs: unknown, _p: unknown, limit: number) =>
+    Array.from({ length: Math.min(limit, 20) }, (_, id) => ({ job: { id: `j${id}`, title: `Job ${id}`, company: "Acme", location: "Lagos", description: "secret" }, tier: "review", matched: ["SQL"], missing: ["Go"], reasons: ["why"] })),
+}));
 import { POST as analyze } from "@/app/api/analyze/route";
 import { POST as recommend } from "@/app/api/recommend/route";
 const req = (body: unknown) => new Request("https://carreadi.naijabukana.com/api/test", { method: "POST", body: JSON.stringify(body) });
 const input = { consent: true, resumeText: "Resume experience ".repeat(20), jobText: "Job requirements ".repeat(20) };
 const analysisBody = async (response: Response) => await response.json() as { analysis: { summary: string; preview?: { locked: number } }; pass: { owner: boolean } };
-const matchesBody = async (response: Response) => await response.json() as { recommendations: unknown[]; locked: number };
+const matchesBody = async (response: Response) => await response.json() as { recommendations: unknown[]; locked: number; lockedMatches: unknown[] };
 
 beforeEach(() => {
   mocks.owner = false;
@@ -56,12 +59,20 @@ describe("owner premium routes", () => {
     try { expect((await analyze(req(input))).status).toBe(500); } finally { log.mockRestore(); }
     expect(mocks.refundPass).not.toHaveBeenCalled();
   });
-  it("returns every ranked match to owners and keeps the free three-match limit", async () => {
+  it("returns every ranked match to owners, and the top five in full to free visitors", async () => {
     mocks.owner = true;
-    expect((await matchesBody(await recommend(req({ skills: [] })))).recommendations).toHaveLength(12);
+    const owner = await matchesBody(await recommend(req({ skills: [] })));
+    expect(owner.recommendations).toHaveLength(20);
+    expect(owner.lockedMatches).toEqual([]);
     mocks.owner = false;
     const free = await matchesBody(await recommend(req({ skills: [] })));
-    expect(free.recommendations).toHaveLength(3);
-    expect(free.locked).toBe(9);
+    expect(free.recommendations).toHaveLength(5);
+    expect(free.locked).toBe(15);
+  });
+  it("lists the locked matches by title, company and place only, never why they fit", async () => {
+    const free = await matchesBody(await recommend(req({ skills: [] })));
+    expect(free.lockedMatches).toHaveLength(15);
+    expect(free.lockedMatches[0]).toEqual({ id: "j5", title: "Job 5", company: "Acme", location: "Lagos", tier: "review" });
+    expect(JSON.stringify(free.lockedMatches)).not.toMatch(/SQL|Go|why|secret/);
   });
 });
