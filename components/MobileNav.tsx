@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/results", label: "My roadmap" },
   { href: "/history", label: "History" },
   { href: "/jobs", label: "Jobs" },
+  { href: "/careers", label: "Careers" },
 ];
 
 /** Phones: the pass badge plus a menu button, so the header never overflows. */

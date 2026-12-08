@@ -27,7 +27,7 @@ for (const locale of ["en", "fr", "es", "ar"]) {
     test(`${locale} ${width}px: main pages are accessible without overflow`, async ({ page, context, baseURL }) => {
       await context.addCookies([{ name: "carreadi_locale", value: locale, url: baseURL! }]);
       await page.setViewportSize({ width, height: 900 });
-      for (const path of ["/", "/signin", "/plans", "/request", "/jobs", "/privacy", "/terms"]) {
+      for (const path of ["/", "/signin", "/plans", "/request", "/jobs", "/careers", "/privacy", "/terms"]) {
         await page.goto(path);
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");

@@ -74,6 +74,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <Link href="/results" className="hover:text-ink">{t("My roadmap")}</Link>
             <Link href="/history" className="hover:text-ink">{t("History")}</Link>
             <Link href="/jobs" className="hover:text-ink">{t("Jobs")}</Link>
+            <Link href="/careers" className="hover:text-ink">{t("Careers")}</Link>
             <PassBadge />
           </nav>
           <div className="flex items-center gap-2">
@@ -86,6 +87,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <StaleReload />
         <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5">{children}</main>
         <footer className="mx-auto flex w-full max-w-3xl flex-wrap gap-x-5 gap-y-2 px-5 py-8 text-xs text-muted">
+          <Link href="/careers" className="hover:text-ink">{t("Tech careers 2027")}</Link>
           <Link href="/plans" className="hover:text-ink">{t("Pricing")}</Link>
           <Link href="/request" className="hover:text-ink">{t("Request a company")}</Link>
           <Link href="/terms" className="hover:text-ink">{t("Terms")}</Link>
