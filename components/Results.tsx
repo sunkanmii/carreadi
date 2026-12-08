@@ -179,6 +179,7 @@ function Evidence({ findings, locale }: { findings: Finding[]; locale: string })
   const counts = ORDER.map((s) => [s, findings.filter((f) => f.status === s).length] as const).filter(([, n]) => n);
   return (
     <div>
+      <p className="mb-3 text-xs text-muted">{tr("Each item marked Shown quotes your CV. If we can’t find that quote in your CV text, we downgrade it.")}</p>
       <div className="mb-4 flex flex-wrap gap-2">
         {counts.map(([s, n], i) => (
           <motion.span
