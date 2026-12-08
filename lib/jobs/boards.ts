@@ -15,6 +15,10 @@ export const BOARDS: Board[] = [
   { provider: "ashby", token: "linear", company: "Linear" },
   { provider: "ashby", token: "supabase", company: "Supabase" },
   { provider: "ashby", token: "notion", company: "Notion" },
+  // Startups (boards checked with curl 2026-12-08).
+  { provider: "ashby", token: "posthog", company: "PostHog" },
+  { provider: "ashby", token: "replit", company: "Replit" },
+  { provider: "greenhouse", token: "vercel", company: "Vercel" },
   // Africa-based employers (Lagos/Abuja roles verified 2026-11-02).
   { provider: "greenhouse", token: "moniepoint", company: "Moniepoint" },
   { provider: "workable", token: "kuda", company: "Kuda" },
@@ -31,4 +35,5 @@ export const BOARDS: Board[] = [
   { provider: "jobicy", token: "remote", company: "Jobicy" },
   { provider: "remoteok", token: "remote", company: "Remote OK" },
   { provider: "arbeitnow", token: "europe", company: "Arbeitnow" },
+  { provider: "hnhiring", token: "monthly", company: "Hacker News" },
 ];

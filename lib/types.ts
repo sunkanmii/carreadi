@@ -1,12 +1,12 @@
 /** Company applicant-tracking systems (one board = one company) and remote-job aggregators (one feed, many companies). */
 export type Provider =
   | "ashby" | "lever" | "greenhouse" | "workable" | "recruitee"
-  | "himalayas" | "jobicy" | "remoteok" | "arbeitnow";
+  | "himalayas" | "jobicy" | "remoteok" | "arbeitnow" | "hnhiring";
 
 /** Display names. Aggregators require visible credit with a link back to their posting. */
 export const PROVIDER_NAMES: Record<Provider, string> = {
   ashby: "Ashby", lever: "Lever", greenhouse: "Greenhouse", workable: "Workable", recruitee: "Recruitee",
-  himalayas: "Himalayas", jobicy: "Jobicy", remoteok: "Remote OK", arbeitnow: "Arbeitnow",
+  himalayas: "Himalayas", jobicy: "Jobicy", remoteok: "Remote OK", arbeitnow: "Arbeitnow", hnhiring: "Hacker News",
 };
 /** Jobs posted by the employer on its own careers page. On by default. */
 export const EMPLOYER_SOURCES: Provider[] = ["greenhouse", "lever", "ashby", "workable", "recruitee"];
@@ -16,6 +16,7 @@ export const EXTRA_SOURCES: { id: Provider; note: string }[] = [
   { id: "jobicy", note: "Remote jobs from the last 7 days" },
   { id: "remoteok", note: "Remote tech and startup jobs" },
   { id: "arbeitnow", note: "Mostly Europe, many in Germany" },
+  { id: "hnhiring", note: "Startup roles posted by founders (Who is hiring?)" },
 ];
 
 /** Accepts a comma list or array from a request; unknown names are dropped. Empty → employer sources. */

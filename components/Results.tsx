@@ -25,6 +25,7 @@ import LockedMatches from "./LockedMatches";
 import RoadmapView from "./RoadmapView";
 import ShareCard from "./ShareCard";
 import Unlock from "./Unlock";
+import UpgradeStrip from "./UpgradeStrip";
 import { Spinner } from "./Analyzer";
 
 const rise = { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 } };
@@ -73,6 +74,8 @@ export default function Results() {
         <JobDescription key={data.jobId ?? "pasted"} id={data.jobId} text={data.jobId ? undefined : data.jobText} />
 
         <Progress analysis={a} />
+
+        {a.preview && <UpgradeStrip locked={a.preview.locked} from="results" />}
 
         <AnimatePresence mode="wait">
           {next && (

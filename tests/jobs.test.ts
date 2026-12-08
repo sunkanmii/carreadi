@@ -218,3 +218,29 @@ describe("filterJobs", () => {
     expect(filterJobs(jobs, { remote: "remote" }).map((j) => j.id)).toEqual(["1", "2"]);
   });
 });
+
+describe("Hacker News Who is hiring", () => {
+  const board = { provider: "hnhiring", token: "monthly", company: "Hacker News" } as const;
+  it("turns 'Company | Role | Location' comments into jobs and skips the rest", async () => {
+    mockFetch((url) => url.includes("search_by_date")
+      ? { hits: [{ objectID: "9", title: "Ask HN: Who wants to be hired? (December 2026)" }, { objectID: "7", title: "Ask HN: Who is hiring? (December 2026)" }] }
+      : { nbPages: 1, hits: [
+        { objectID: "70", parent_id: 7, created_at_i: 1796000000, comment_text: 'Acme (YC S24) | Senior Backend Engineer | Remote (US) | <a href="https://acme.example/jobs">https://acme.example/jobs</a><p>We build things &amp; use Go.' },
+        { objectID: "71", parent_id: 7, comment_text: "Just a chatty top-level comment without the usual format." },
+        { objectID: "72", parent_id: 70, comment_text: "Beta | Designer | Lagos | ONSITE" },
+      ] });
+    const jobs = await fetchBoard(board);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ company: "Acme", title: "Senior Backend Engineer", remote: "remote", applyUrl: "https://acme.example/jobs", sourceUrl: "https://news.ycombinator.com/item?id=70" });
+    expect(jobs[0].location).toMatch(/Remote/);
+    expect(jobs[0].description).toContain("use Go");
+  });
+  it("returns nothing when no hiring thread is found", async () => {
+    mockFetch(() => ({ hits: [] }));
+    expect(await fetchBoard(board)).toEqual([]);
+  });
+  it("is an opt-in source", () => {
+    expect(EMPLOYER_SOURCES).not.toContain("hnhiring");
+    expect(parseSources("hnhiring")).toEqual(["hnhiring"]);
+  });
+});

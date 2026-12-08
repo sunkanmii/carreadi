@@ -4,7 +4,7 @@ import { httpUrl } from "../url";
 
 const ALLOWED_HOSTS = new Set([
   "boards-api.greenhouse.io", "api.lever.co", "api.ashbyhq.com", "apply.workable.com",
-  "himalayas.app", "jobicy.com", "remoteok.com", "www.arbeitnow.com",
+  "himalayas.app", "jobicy.com", "remoteok.com", "www.arbeitnow.com", "hn.algolia.com",
 ]);
 // Recruitee serves each company from its own subdomain: <token>.recruitee.com.
 const ALLOWED_SUFFIXES = [".recruitee.com"];
@@ -472,6 +472,69 @@ export async function fetchArbeitnow(board: Board, now: string): Promise<Job[]> 
   });
 }
 
+// ---------- Hacker News "Ask HN: Who is hiring?" via the public Algolia HN API ----------
+// Founders and hiring managers (many at early-stage startups) post roles as top-level comments, usually
+// as "Company | Role | Location | REMOTE | link". Only comments in that shape are used; the rest are skipped.
+const HN_API = "https://hn.algolia.com/api/v1";
+const HN_PAGES = 3; // 1000 comments per page, replies included
+interface HnComment { objectID: string; parent_id?: number; comment_text?: string | null; created_at_i?: number }
+const HN_NOT_ROLE = /^(remote|onsite|on-site|hybrid|full[- ]?time|part[- ]?time|contract|intern(ship)?|visa|relocation|https?:|www\.)/i;
+const HN_PLACE = /\b(remote|onsite|on-site|hybrid|worldwide|anywhere|usa?|uk|eu|europe|canada|germany|india|nigeria|lagos|london|berlin|new york|nyc|sf|san francisco|bay area|austin|seattle|boston|toronto|paris|amsterdam|singapore)\b/i;
+
+const HN_MONEY = /[$€£]\s?\d|\d\s?[k€£$]|\b\d{2,3}\s?k\b/i;
+const HN_ROLE = /\b(engineer|developer|designer|manager|scientist|analyst|architect|lead|head|director|devops|sre|researcher|writer|marketer|marketing|sales|founder|cto|intern|support|qa|admin|specialist|consultant|full[- ]?stack|back[- ]?end|front[- ]?end|swe)\b/i;
+export function parseHnHiring(html: string): { company: string; title: string; location: string; link: string | null } | null {
+  const firstBlock = html.split(/<p>/i)[0];
+  const line = htmlToText(firstBlock).replace(/\s+/g, " ").trim();
+  const parts = line.split("|").map((x) => x.trim()).filter(Boolean);
+  if (parts.length < 3 || line.length > 400) return null;
+  const company = parts[0].replace(/\s*\((?:YC|Y Combinator)[^)]*\)/i, "").replace(/\s*\(.*?\)\s*$/, "").trim();
+  const rest = parts.slice(1);
+  const plain = (x: string) => !HN_NOT_ROLE.test(x) && !HN_PLACE.test(x) && !HN_MONEY.test(x) && !/^\/.*\/[a-z]*$/.test(x);
+  const title = rest.find((x) => plain(x) && HN_ROLE.test(x)) ?? rest.find(plain);
+  if (!company || !title || company.length > 80 || title.length > 160) return null;
+  const places = rest.filter((x) => x !== title && HN_PLACE.test(x) && !HN_NOT_ROLE.test(x));
+  const place = places.slice(0, 2).join(", ");
+  const location = remoteFromText(line) === "remote" && !/remote/i.test(place) ? `Remote${place ? " · " + place : ""}` : place;
+  const href = /href="(https?:[^"]+)"/i.exec(firstBlock) ?? /href="(https?:[^"]+)"/i.exec(html);
+  return { company, title, location, link: href ? decodeEntities(href[1]) : null };
+}
+
+export async function fetchHnHiring(board: Board, now: string): Promise<Job[]> {
+  const threads = (await safeFetchJson(`${HN_API}/search_by_date?tags=story,author_whoishiring&hitsPerPage=6`)) as { hits?: { objectID: string; title?: string }[] };
+  const thread = (threads.hits ?? []).find((h) => /who is hiring/i.test(h.title ?? "") && !/wants to be hired/i.test(h.title ?? ""));
+  if (!thread) return [];
+  const comments: HnComment[] = [];
+  for (let page = 0; page < HN_PAGES; page++) {
+    const data = (await safeFetchJson(`${HN_API}/search?tags=comment,story_${thread.objectID}&hitsPerPage=1000&page=${page}&attributesToRetrieve=objectID,parent_id,comment_text,created_at_i`)) as { hits?: HnComment[]; nbPages?: number };
+    comments.push(...(data.hits ?? []));
+    if (page + 1 >= (data.nbPages ?? 1)) break;
+  }
+  return comments.flatMap((c) => {
+    if (String(c.parent_id) !== thread.objectID || !c.comment_text) return [];
+    const p = parseHnHiring(c.comment_text);
+    if (!p) return [];
+    const post = `https://news.ycombinator.com/item?id=${c.objectID}`;
+    const remote = remoteFromText(c.comment_text.slice(0, 600).replace(/<[^>]*>/g, " "));
+    return [{
+      id: jobId(board, c.objectID),
+      provider: "hnhiring" as const,
+      company: p.company,
+      title: p.title,
+      description: htmlToText(c.comment_text),
+      location: p.location || "Not specified",
+      remote,
+      remoteWorldwide: remote === "remote" && WORLDWIDE_RE.test(c.comment_text.slice(0, 600)),
+      employmentType: null,
+      salary: null,
+      sourceUrl: post,
+      applyUrl: p.link ?? post,
+      publishedAt: isoOrNull(c.created_at_i, "s"),
+      lastChecked: now,
+    }];
+  });
+}
+
 /** Every job's links must be plain http(s); anything else (e.g. `javascript:`) drops the job. */
 function withSafeLinks(jobs: Job[]): Job[] {
   return jobs.flatMap((j) => {
@@ -507,5 +570,7 @@ function fetchBoardRaw(board: Board): Promise<Job[]> {
       return fetchRemoteOk(board, now);
     case "arbeitnow":
       return fetchArbeitnow(board, now);
+    case "hnhiring":
+      return fetchHnHiring(board, now);
   }
 }

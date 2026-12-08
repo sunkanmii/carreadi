@@ -10,7 +10,7 @@ import { safeHref } from "@/lib/url";
 import { PROVIDER_NAMES, type Job, type JobSummary, type Provider } from "@/lib/types";
 
 // Feeds whose terms require visible credit with a followed link back to their posting.
-const AGGREGATORS = new Set<Provider>(["himalayas", "jobicy", "remoteok", "arbeitnow"]);
+const AGGREGATORS = new Set<Provider>(["himalayas", "jobicy", "remoteok", "arbeitnow", "hnhiring"]);
 
 const REMOTE_LABEL = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site", unknown: "" } as const;
 

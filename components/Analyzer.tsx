@@ -345,7 +345,7 @@ export default function Analyzer() {
           {/pass/i.test(error) && (
             <>
               {" "}
-              <Link href="/plans" className="font-medium underline">{tr("See passes")}</Link>
+              <Link href="/plans" className="btn mt-2 w-full sm:w-auto" onClick={() => track("upgrade_cta", { from: "limit" })}>{tr("See passes")}</Link>
             </>
           )}
         </p>
