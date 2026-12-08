@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { careerById } from "../careers";
+import { careerById, jobSkills } from "../careers";
 import type { Board, Job, JobSummary, Provider, RemoteStatus } from "../types";
 import { BOARDS } from "./boards";
 import { customBoards } from "../server/db";
@@ -18,9 +18,19 @@ async function loadBoard(b: Board): Promise<Job[]> {
   const key = `board:v2:${b.provider}:${b.token}`;
   try {
     const hit = kv && (await kv.get<Job[]>(key, "json"));
-    if (hit) return hit;
+    if (hit) {
+      if (hit.every((j) => j.skills)) return hit;
+      // Cached before skills were stored with jobs: add them once and save, so later requests skip this.
+      const withSkills = hit.map((j) => ({ ...j, skills: jobSkills(j) }));
+      try {
+        await kv!.put(key, JSON.stringify(withSkills), { expirationTtl: KV_TTL_S });
+      } catch {}
+      return withSkills;
+    }
   } catch {}
-  const jobs = await fetchBoard(b);
+  // Skills are worked out here, once per board load, and stored with the jobs: matching then
+  // only compares short lists instead of reading every description on every request.
+  const jobs = (await fetchBoard(b)).map((j) => ({ ...j, skills: jobSkills(j) }));
   try {
     if (kv && jobs.length) await kv.put(key, JSON.stringify(jobs), { expirationTtl: KV_TTL_S });
   } catch {}
@@ -95,6 +105,6 @@ export function filterJobs(jobs: Job[], f: JobFilters): Job[] {
 }
 
 export function summarize(j: Job): JobSummary {
-  const { description, ...rest } = j;
+  const { description, skills: _skills, ...rest } = j;
   return { ...rest, snippet: description.slice(0, 220).replace(/\s+/g, " ") };
 }

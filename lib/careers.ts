@@ -158,11 +158,63 @@ const SKILL_RES = new Map(
   SKILL_LEXICON.map((s) => [s, OVERRIDES[s] ?? new RegExp(`(^|[^a-z0-9+#])${escapeRe(s)}(?![a-z0-9+#])`, "i")]),
 );
 
-export function skillsIn(text: string, candidates: Iterable<string> = SKILL_LEXICON): string[] {
-  const found: string[] = [];
-  for (const s of candidates) {
-    const re = SKILL_RES.get(s) ?? new RegExp(`(^|[^a-z0-9+#])${escapeRe(s)}(?![a-z0-9+#])`, "i");
-    if (re.test(text)) found.push(s);
+// A quick check before the exact patterns. A skill's pattern can only match a text that contains the
+// skill's words as whole words ("Data modeling" needs both "data" and "modeling"; "C++" needs "c";
+// "Next.js" needs "next" and "js"). One pass over the text finds which of those words are present,
+// and only skills whose words are all there are tested with their exact pattern. Same results as
+// testing every pattern, at a small fraction of the cost: this runs over thousands of job descriptions.
+type Need = { all: string[] } | { any: string[] } | null;
+const OVERRIDE_WORDS: Record<string, string[]> = {
+  Go: ["golang", "go"], REST: ["rest", "restful"], Rust: ["rust"], Swift: ["swift"], Spark: ["spark"], Excel: ["excel"],
+  Looker: ["looker"], Security: ["security", "appsec", "infosec"], Sales: ["sales"], Analytics: ["analytics"],
+  Communication: ["communication"], Leadership: ["leadership"], KYC: ["kyc"], AML: ["aml"], IFRS: ["ifrs"], GAAP: ["gaap"], HRIS: ["hris"],
+};
+const wordsOf = (s: string) => s.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+function needFor(s: string): Need {
+  if (OVERRIDE_WORDS[s]) return { any: OVERRIDE_WORDS[s] };
+  if (OVERRIDES[s]) return null; // an override without listed words is always tested in full
+  const all = wordsOf(s);
+  return all.length ? { all } : null;
+}
+const SKILL_NEEDS = new Map(SKILL_LEXICON.map((s) => [s, needFor(s)]));
+const LEXICON_WORDS = new Set([...SKILL_NEEDS.values()].flatMap((n) => (n ? ("all" in n ? n.all : n.any) : [])));
+const LONGEST_WORD = Math.max(...[...LEXICON_WORDS].map((w) => w.length));
+
+/** Which of `wanted` appear in the text as whole words (runs of a–z and 0–9, any case). One pass, no regular expressions. */
+export function wordsPresent(text: string, wanted: Set<string> = LEXICON_WORDS, longest = LONGEST_WORD): Set<string> {
+  const found = new Set<string>();
+  const lower = text.toLowerCase();
+  let start = -1;
+  for (let i = 0; i <= lower.length; i++) {
+    const c = i < lower.length ? lower.charCodeAt(i) : 32;
+    if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57)) {
+      if (start < 0) start = i;
+    } else if (start >= 0) {
+      if (i - start <= longest) {
+        const w = lower.slice(start, i);
+        if (wanted.has(w)) found.add(w);
+      }
+      start = -1;
+    }
   }
   return found;
 }
+
+export function skillsIn(text: string, candidates: Iterable<string> = SKILL_LEXICON): string[] {
+  const list = [...candidates];
+  const needs = list.map((s) => (SKILL_NEEDS.has(s) ? SKILL_NEEDS.get(s)! : needFor(s)));
+  const custom = list.some((s) => !SKILL_NEEDS.has(s));
+  const wanted = custom ? new Set(needs.flatMap((n) => (n ? ("all" in n ? n.all : n.any) : []))) : LEXICON_WORDS;
+  const present = wordsPresent(text, wanted, custom ? Math.max(0, ...[...wanted].map((w) => w.length)) : LONGEST_WORD);
+  const found: string[] = [];
+  list.forEach((s, i) => {
+    const n = needs[i];
+    if (n && ("all" in n ? !n.all.every((w) => present.has(w)) : !n.any.some((w) => present.has(w)))) return;
+    const re = SKILL_RES.get(s) ?? new RegExp(`(^|[^a-z0-9+#])${escapeRe(s)}(?![a-z0-9+#])`, "i");
+    if (re.test(text)) found.push(s);
+  });
+  return found;
+}
+
+/** The skills a job asks for: from what was stored with it, or worked out from its text. */
+export const jobSkills = (job: { title: string; description: string; skills?: string[] }) => job.skills ?? skillsIn(`${job.title}\n${job.description}`);

@@ -43,9 +43,15 @@ export interface Job {
   /** Only set when the provider exposes a publication/creation date. Never inferred. */
   publishedAt: string | null;
   lastChecked: string;
+  /**
+   * Skills from the lexicon found in the title and description, worked out once when the board is
+   * loaded and stored with it, so matching never re-reads thousands of descriptions per request.
+   * Missing on entries cached before this existed; matching then works it out once and remembers it.
+   */
+  skills?: string[];
 }
 
-export type JobSummary = Omit<Job, "description"> & { snippet: string };
+export type JobSummary = Omit<Job, "description" | "skills"> & { snippet: string };
 
 export interface Board {
   provider: Provider;
